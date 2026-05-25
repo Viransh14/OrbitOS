@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OrbitOS — Your Study Universe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&family=Space+Mono:ital@0;1&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/typed.js/2.0.12/typed.min.js"></script>
+<style>
+:root {
+  --void:#010108; --deep:#050515; --pulse:#00d4ff; --plasma:#7b2fff;
+  --nova:#ff3d8b; --solar:#ffb300; --ion:#00ff9f;
+  --glass:rgba(255,255,255,0.04); --glass-border:rgba(255,255,255,0.09);
+  --text-primary:#e8f4ff; --text-muted:rgba(232,244,255,0.45);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{background:var(--void);color:var(--text-primary);font-family:'Rajdhani',sans-serif;overflow-x:hidden;cursor:none;}
+
+/* CURSOR */
+#cursor{position:fixed;width:12px;height:12px;background:var(--pulse);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);transition:transform 0.08s,width 0.15s,height 0.15s;box-shadow:0 0 20px var(--pulse),0 0 40px rgba(0,212,255,0.4);mix-blend-mode:screen;}
+#cursor-ring{position:fixed;width:36px;height:36px;border:1px solid rgba(0,212,255,0.4);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:width 0.2s,height 0.2s;}
+
+/* CANVAS */
+#galaxy-canvas{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;}
+
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-track{background:var(--void);}
+::-webkit-scrollbar-thumb{background:var(--plasma);border-radius:2px;}
+
+/* NAV */
+nav{position:fixed;top:0;left:0;right:0;z-index:200;display:flex;align-items:center;justify-content:space-between;padding:18px 50px;background:linear-gradient(180deg,rgba(1,1,8,0.95) 0%,transparent 100%);backdrop-filter:blur(12px);}
+.nav-logo{font-family:'Orbitron',monospace;font-size:1.2rem;font-weight:900;background:linear-gradient(135deg,var(--pulse),var(--plasma));-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:3px;cursor:none;}
+.nav-links{display:flex;gap:32px;align-items:center;}
+.nav-btn{color:var(--text-muted);font-size:0.75rem;letter-spacing:2px;text-transform:uppercase;font-family:'Orbitron',monospace;transition:color 0.3s,text-shadow 0.3s;position:relative;padding-bottom:4px;background:none;border:none;cursor:none;}
+.nav-btn::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:var(--pulse);transform:scaleX(0);transform-origin:left;transition:transform 0.3s ease;}
+.nav-btn:hover{color:var(--pulse);}
+.nav-btn:hover::after{transform:scaleX(1);}
+.nav-btn.nav-active{color:var(--pulse);text-shadow:0 0 12px rgba(0,212,255,0.5);}
+.nav-btn.nav-active::after{transform:scaleX(1);}
+.nav-setup-btn{padding:8px 18px;border-radius:4px;background:linear-gradient(135deg,var(--pulse),var(--plasma));color:#fff;font-family:'Orbitron',monospace;font-size:0.65rem;letter-spacing:2px;text-transform:uppercase;border:none;cursor:none;transition:box-shadow 0.2s,transform 0.2s;box-shadow:0 0 15px rgba(0,212,255,0.3);}
+.nav-setup-btn:hover{box-shadow:0 0 30px rgba(0,212,255,0.5);transform:translateY(-1px);}
+
+/* SECTIONS */
+section{position:relative;z-index:1;padding:110px 60px;}
+@media(max-width:700px){section{padding:90px 20px;} nav{padding:14px 20px;} .nav-links{gap:16px;} .nav-btn{font-size:0.6rem;}}
+.section-label{font-family:'Space Mono',monospace;font-size:0.65rem;color:var(--pulse);letter-spacing:5px;text-transform:uppercase;margin-bottom:20px;display:flex;align-items:center;gap:16px;}
+.section-label::before{content:'';flex:0 0 40px;height:1px;background:var(--pulse);}
+.section-title{font-family:'Orbitron',monospace;font-size:clamp(1.8rem,4vw,3.2rem);font-weight:900;line-height:1.1;margin-bottom:16px;}
+.section-title span{background:linear-gradient(135deg,var(--pulse),var(--plasma));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.section-desc{font-size:1rem;color:var(--text-muted);max-width:500px;line-height:1.9;}
+.reveal{opacity:0;transform:translateY(30px);transition:opacity 0.7s ease,transform 0.7s ease;}
+.reveal.visible{opacity:1;transform:translateY(0);}
+
+/* HERO */
+#hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 20px;overflow:hidden;}
+.hero-badge{font-family:'Space Mono',monospace;font-size:0.65rem;color:var(--ion);letter-spacing:4px;text-transform:uppercase;border:1px solid rgba(0,255,159,0.3);padding:8px 20px;border-radius:20px;background:rgba(0,255,159,0.05);margin-bottom:28px;animation:pulseBadge 2s ease-in-out infinite;}
+@keyframes pulseBadge{0%,100%{box-shadow:0 0 10px rgba(0,255,159,0.1);}50%{box-shadow:0 0 25px rgba(0,255,159,0.3);}}
+.hero-greeting{font-family:'Orbitron',monospace;font-size:clamp(0.9rem,2vw,1.2rem);color:var(--text-muted);letter-spacing:6px;text-transform:uppercase;margin-bottom:14px;}
+.hero-title{font-family:'Orbitron',monospace;font-size:clamp(2.8rem,8vw,7rem);font-weight:900;line-height:1;background:linear-gradient(135deg,#fff 0%,var(--pulse) 40%,var(--plasma) 80%,var(--nova) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:10px;filter:drop-shadow(0 0 30px rgba(0,212,255,0.3));}
+.hero-sub{font-family:'Orbitron',monospace;font-size:clamp(1rem,3vw,1.8rem);font-weight:400;color:var(--plasma);margin-bottom:28px;letter-spacing:2px;min-height:2.5rem;}
+.hero-desc{font-size:1.05rem;color:var(--text-muted);max-width:520px;line-height:1.8;margin-bottom:46px;font-weight:300;}
+.hero-cta{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;}
+.btn-primary{padding:14px 36px;border-radius:4px;background:linear-gradient(135deg,var(--pulse),var(--plasma));color:#fff;font-family:'Orbitron',monospace;font-size:0.72rem;letter-spacing:2px;text-transform:uppercase;border:none;cursor:none;transition:transform 0.2s,box-shadow 0.2s;box-shadow:0 0 30px rgba(0,212,255,0.3);}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 0 50px rgba(0,212,255,0.5);}
+.btn-secondary{padding:14px 36px;border-radius:4px;background:transparent;border:1px solid rgba(0,212,255,0.3);color:var(--pulse);font-family:'Orbitron',monospace;font-size:0.72rem;letter-spacing:2px;text-transform:uppercase;cursor:none;transition:all 0.2s;}
+.btn-secondary:hover{background:rgba(0,212,255,0.05);border-color:var(--pulse);box-shadow:0 0 20px rgba(0,212,255,0.2);}
+.hero-scroll-hint{position:absolute;bottom:36px;font-family:'Space Mono',monospace;font-size:0.65rem;color:var(--text-muted);letter-spacing:3px;animation:floatY 3s ease-in-out infinite;}
+.hero-scroll-hint::after{content:'';display:block;width:1px;height:36px;background:linear-gradient(var(--pulse),transparent);margin:8px auto 0;animation:scrollLine 1.5s ease-in-out infinite;}
+@keyframes scrollLine{0%{transform:scaleY(0);transform-origin:top;}50%{transform:scaleY(1);transform-origin:top;}51%{transform:scaleY(1);transform-origin:bottom;}100%{transform:scaleY(0);transform-origin:bottom;}}
+@keyframes floatY{0%,100%{transform:translateY(0);}50%{transform:translateY(-8px);}}
+.hero-planet-wrap{position:absolute;right:8%;top:50%;transform:translateY(-50%);width:min(300px,28vw);height:min(300px,28vw);pointer-events:none;}
+.hero-planet{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 35% 35%,#1a4a8a 0%,#0a1a4a 40%,#050a2a 70%,#020510 100%);box-shadow:inset -30px -30px 60px rgba(0,0,0,0.8),inset 20px 20px 40px rgba(0,212,255,0.08),0 0 80px rgba(0,212,255,0.2),0 0 160px rgba(123,47,255,0.1);animation:planetSpin 20s linear infinite;position:relative;overflow:hidden;}
+.planet-ring{position:absolute;top:50%;left:50%;width:150%;height:30%;border-radius:50%;border:2px solid rgba(0,212,255,0.15);transform:translate(-50%,-50%) rotateX(75deg);box-shadow:0 0 20px rgba(0,212,255,0.1);}
+.planet-ring:nth-child(2){width:170%;border-color:rgba(123,47,255,0.1);}
+.planet-ring:nth-child(3){width:130%;border-color:rgba(0,255,159,0.08);}
+.planet-surface{position:absolute;inset:0;border-radius:50%;background:repeating-linear-gradient(0deg,transparent,transparent 8px,rgba(0,212,255,0.03) 8px,rgba(0,212,255,0.03) 9px);}
+@keyframes planetSpin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
+.holo-grid{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;}
+.holo-grid::before{content:'';position:absolute;inset:-50%;background-image:linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);background-size:60px 60px;animation:gridMove 20s linear infinite;}
+@keyframes gridMove{0%{transform:translate(0,0);}100%{transform:translate(60px,60px);}}
+.scan-line{position:fixed;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--pulse),transparent);opacity:0.12;pointer-events:none;z-index:300;animation:scanDown 8s linear infinite;}
+@keyframes scanDown{0%{top:-1px;}100%{top:100vh;}}
+
+/* SOLAR */
+#solar{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:110px 20px;}
+.solar-header{text-align:center;margin-bottom:70px;}
+.solar-header .section-label{justify-content:center;}
+.solar-header .section-label::before{display:none;}
+.solar-header .section-desc{margin:0 auto;text-align:center;}
+.solar-system{position:relative;width:min(680px,88vw);height:min(680px,88vw);}
+.orbit-ring{position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,0.04);top:50%;left:50%;transform:translate(-50%,-50%);}
+.sun{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:72px;height:72px;border-radius:50%;background:radial-gradient(circle,#fff8e0 0%,var(--solar) 40%,#ff6600 80%,transparent 100%);box-shadow:0 0 30px rgba(255,179,0,0.8),0 0 60px rgba(255,179,0,0.4),0 0 120px rgba(255,100,0,0.2);z-index:5;animation:sunPulse 3s ease-in-out infinite;}
+@keyframes sunPulse{0%,100%{box-shadow:0 0 30px rgba(255,179,0,0.8),0 0 60px rgba(255,179,0,0.4);}50%{box-shadow:0 0 50px rgba(255,179,0,1),0 0 100px rgba(255,179,0,0.6);}}
+.planet-dot{position:absolute;border-radius:50%;cursor:none;transition:transform 0.3s,box-shadow 0.3s;}
+.planet-dot:hover{transform:translate(-50%,-50%) scale(1.4) !important;}
+.planet-info-card{position:absolute;top:0;left:50%;transform:translate(-50%,-115%);background:rgba(5,5,21,0.95);border:1px solid var(--glass-border);backdrop-filter:blur(20px);border-radius:12px;padding:14px 18px;min-width:150px;text-align:center;pointer-events:none;z-index:10;opacity:0;transition:opacity 0.3s;}
+.planet-dot:hover .planet-info-card{opacity:1;}
+.p-name{font-family:'Orbitron',monospace;font-size:0.72rem;font-weight:700;margin-bottom:7px;}
+.p-stat{font-family:'Space Mono',monospace;font-size:0.58rem;color:var(--text-muted);margin-bottom:3px;}
+.p-bar{height:2px;border-radius:1px;background:rgba(255,255,255,0.1);margin-top:9px;overflow:hidden;}
+.p-bar-fill{height:100%;border-radius:1px;}
+
+/* FEATURES (now "Modules") */
+#features{background:transparent;}
+.features-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:55px;}
+.feature-card{background:var(--glass);border:1px solid var(--glass-border);border-radius:16px;padding:30px;position:relative;overflow:hidden;transition:transform 0.3s,box-shadow 0.3s,border-color 0.3s;cursor:none;}
+.feature-card::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at var(--mx,50%) var(--my,50%),rgba(0,212,255,0.06) 0%,transparent 60%);opacity:0;transition:opacity 0.3s;}
+.feature-card:hover::before{opacity:1;}
+.feature-card:hover{transform:translateY(-5px);border-color:rgba(0,212,255,0.2);box-shadow:0 20px 60px rgba(0,0,0,0.4),0 0 30px rgba(0,212,255,0.07);}
+.feature-icon{width:44px;height:44px;border-radius:10px;margin-bottom:18px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;}
+.feature-tag{font-family:'Space Mono',monospace;font-size:0.55rem;letter-spacing:2px;text-transform:uppercase;color:var(--ion);background:rgba(0,255,159,0.08);border:1px solid rgba(0,255,159,0.15);padding:3px 9px;border-radius:20px;display:inline-block;margin-bottom:12px;}
+.feature-card h3{font-family:'Orbitron',monospace;font-size:0.85rem;font-weight:700;margin-bottom:9px;letter-spacing:1px;}
+.feature-card p{font-size:0.88rem;color:var(--text-muted);line-height:1.8;}
+.feature-demo{margin-top:18px;padding-top:18px;border-top:1px solid var(--glass-border);}
+.demo-bar{height:3px;border-radius:2px;background:rgba(255,255,255,0.06);margin-bottom:7px;overflow:hidden;}
+.demo-bar-fill{height:100%;border-radius:2px;animation:fillBar 2s ease-in-out infinite alternate;}
+@keyframes fillBar{0%{width:20%;}100%{width:90%;}}
+
+/* DASHBOARD */
+#dashboard{background:transparent;}
+.dashboard-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:55px;}
+@media(max-width:900px){.dashboard-grid{grid-template-columns:1fr 1fr;}}
+@media(max-width:580px){.dashboard-grid{grid-template-columns:1fr;}}
+.dash-card{background:var(--glass);border:1px solid var(--glass-border);border-radius:16px;padding:26px;position:relative;overflow:hidden;}
+.dash-card.wide{grid-column:span 2;}
+.dash-card h4{font-family:'Orbitron',monospace;font-size:0.68rem;letter-spacing:2px;text-transform:uppercase;color:var(--text-muted);margin-bottom:14px;}
+.xp-display{font-family:'Orbitron',monospace;font-size:2.8rem;font-weight:900;background:linear-gradient(135deg,var(--solar),var(--nova));-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1;}
+.xp-sub{font-size:0.78rem;color:var(--text-muted);margin-top:5px;}
+.xp-bar{height:4px;border-radius:2px;background:rgba(255,255,255,0.06);overflow:hidden;margin-top:14px;}
+.xp-bar-fill{height:100%;width:72%;border-radius:2px;background:linear-gradient(90deg,var(--solar),var(--nova));animation:xpGlow 2s ease-in-out infinite alternate;}
+@keyframes xpGlow{0%{box-shadow:0 0 5px rgba(255,179,0,0.3);}100%{box-shadow:0 0 20px rgba(255,179,0,0.6);}}
+.streak-num{font-family:'Orbitron',monospace;font-size:2.2rem;font-weight:900;color:var(--nova);text-shadow:0 0 20px rgba(255,61,139,0.5);}
+.streak-days{display:flex;gap:5px;margin-top:12px;flex-wrap:wrap;}
+.streak-day{width:18px;height:18px;border-radius:3px;background:rgba(255,61,139,0.1);border:1px solid rgba(255,61,139,0.15);}
+.streak-day.active{background:rgba(255,61,139,0.4);border-color:var(--nova);box-shadow:0 0 8px rgba(255,61,139,0.3);}
+.subject-bars{display:flex;flex-direction:column;gap:13px;}
+.sub-row{display:flex;align-items:center;gap:10px;}
+.sub-name{font-family:'Space Mono',monospace;font-size:0.62rem;width:65px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sub-bar{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,0.06);overflow:hidden;}
+.sub-fill{height:100%;border-radius:3px;}
+.sub-pct{font-family:'Space Mono',monospace;font-size:0.58rem;width:32px;text-align:right;}
+.orbiting-tasks{position:relative;height:160px;}
+.task-orbit-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--pulse),var(--plasma));display:flex;align-items:center;justify-content:center;font-size:1rem;box-shadow:0 0 20px rgba(0,212,255,0.4);}
+.task-chip{position:absolute;background:rgba(5,5,21,0.85);border:1px solid var(--glass-border);border-radius:20px;padding:3px 10px;font-family:'Space Mono',monospace;font-size:0.56rem;color:var(--text-primary);white-space:nowrap;transform:translate(-50%,-50%);}
+
+/* FOCUS */
+#focus{min-height:80vh;display:flex;align-items:center;justify-content:center;text-align:center;flex-direction:column;}
+.focus-ring-wrap{position:relative;width:240px;height:240px;margin:44px auto;}
+.focus-ring{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(0,212,255,0.15);animation:orbitRing 8s linear infinite;}
+.focus-ring:nth-child(2){inset:20px;border-color:rgba(123,47,255,0.1);animation:orbitRing 12s linear infinite reverse;}
+.focus-ring:nth-child(3){inset:40px;border-color:rgba(0,255,159,0.08);animation:orbitRing 16s linear infinite;}
+@keyframes orbitRing{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
+.focus-ring::after{content:'';position:absolute;width:7px;height:7px;border-radius:50%;background:var(--pulse);top:-3.5px;left:50%;transform:translateX(-50%);box-shadow:0 0 10px var(--pulse);}
+.focus-ring:nth-child(2)::after{background:var(--plasma);box-shadow:0 0 10px var(--plasma);}
+.focus-ring:nth-child(3)::after{background:var(--ion);box-shadow:0 0 10px var(--ion);}
+.focus-timer-display{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:'Orbitron',monospace;font-size:2.3rem;font-weight:900;color:var(--pulse);text-shadow:0 0 20px rgba(0,212,255,0.5);cursor:none;user-select:none;}
+.focus-timer-display small{display:block;font-size:0.45rem;color:var(--text-muted);letter-spacing:3px;margin-top:3px;}
+.focus-controls{display:flex;gap:14px;margin-top:8px;}
+.focus-btn{padding:11px 28px;border-radius:4px;border:none;cursor:none;font-family:'Orbitron',monospace;font-size:0.68rem;letter-spacing:2px;text-transform:uppercase;transition:all 0.2s;}
+.focus-btn.start{background:linear-gradient(135deg,var(--pulse),var(--plasma));color:#fff;box-shadow:0 0 20px rgba(0,212,255,0.3);}
+.focus-btn.start:hover{box-shadow:0 0 40px rgba(0,212,255,0.5);transform:scale(1.03);}
+.focus-btn.reset{background:transparent;color:var(--text-muted);border:1px solid var(--glass-border);}
+.focus-btn.reset:hover{color:var(--text-primary);border-color:var(--text-muted);}
+.focus-ambient{margin-top:14px;font-family:'Space Mono',monospace;font-size:0.62rem;color:var(--text-muted);letter-spacing:2px;}
+.focus-mode-tags{display:flex;gap:9px;margin-top:18px;flex-wrap:wrap;justify-content:center;}
+.focus-mode-tag{padding:7px 14px;border-radius:20px;font-family:'Space Mono',monospace;font-size:0.58rem;letter-spacing:2px;cursor:none;border:1px solid var(--glass-border);color:var(--text-muted);transition:all 0.2s;background:transparent;}
+.focus-mode-tag:hover,.focus-mode-tag.active{border-color:var(--pulse);color:var(--pulse);background:rgba(0,212,255,0.05);box-shadow:0 0 15px rgba(0,212,255,0.1);}
+
+/* ===== COMMAND CENTER (Setup Panel) ===== */
+#command-panel{position:fixed;top:0;right:-100%;width:min(520px,100vw);height:100vh;background:rgba(5,5,21,0.97);border-left:1px solid var(--glass-border);backdrop-filter:blur(24px);z-index:500;transition:right 0.4s cubic-bezier(0.4,0,0.2,1);overflow-y:auto;padding:0;}
+#command-panel.open{right:0;}
+.panel-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:499;opacity:0;pointer-events:none;transition:opacity 0.3s;}
+.panel-overlay.show{opacity:1;pointer-events:all;}
+.panel-header{padding:28px 28px 20px;border-bottom:1px solid var(--glass-border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:rgba(5,5,21,0.97);z-index:2;}
+.panel-title{font-family:'Orbitron',monospace;font-size:1rem;font-weight:900;background:linear-gradient(135deg,var(--pulse),var(--plasma));-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:2px;}
+.panel-close{background:none;border:1px solid var(--glass-border);color:var(--text-muted);width:34px;height:34px;border-radius:50%;cursor:none;font-size:1rem;display:flex;align-items:center;justify-content:center;transition:all 0.2s;}
+.panel-close:hover{border-color:var(--nova);color:var(--nova);}
+.panel-body{padding:24px 28px;}
+.panel-section{margin-bottom:32px;}
+.panel-section-title{font-family:'Orbitron',monospace;font-size:0.7rem;letter-spacing:3px;text-transform:uppercase;color:var(--pulse);margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+.panel-section-title span{font-size:1rem;}
+.panel-input{width:100%;background:var(--glass);border:1px solid var(--glass-border);border-radius:8px;padding:11px 14px;color:var(--text-primary);font-family:'Rajdhani',sans-serif;font-size:0.95rem;outline:none;transition:border-color 0.2s;}
+.panel-input:focus{border-color:rgba(0,212,255,0.4);box-shadow:0 0 12px rgba(0,212,255,0.08);}
+.panel-input::placeholder{color:var(--text-muted);}
+.panel-add-row{display:flex;gap:8px;margin-bottom:10px;}
+.panel-add-row .panel-input{flex:1;}
+.panel-add-btn{padding:0 16px;background:linear-gradient(135deg,var(--pulse),var(--plasma));border:none;border-radius:8px;color:#fff;font-family:'Orbitron',monospace;font-size:0.65rem;letter-spacing:1px;cursor:none;white-space:nowrap;transition:box-shadow 0.2s;}
+.panel-add-btn:hover{box-shadow:0 0 18px rgba(0,212,255,0.4);}
+.item-list{display:flex;flex-direction:column;gap:8px;min-height:10px;}
+.item-chip{display:flex;align-items:center;justify-content:space-between;background:var(--glass);border:1px solid var(--glass-border);border-radius:8px;padding:9px 12px;font-size:0.88rem;transition:border-color 0.2s;}
+.item-chip.done .chip-label{text-decoration:line-through;opacity:0.4;}
+.chip-left{display:flex;align-items:center;gap:9px;}
+.chip-check{width:16px;height:16px;border-radius:3px;border:1px solid var(--glass-border);cursor:none;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all 0.2s;font-size:0.6rem;}
+.chip-check.checked{background:var(--ion);border-color:var(--ion);color:#000;}
+.chip-del{background:none;border:none;color:rgba(255,61,139,0.4);cursor:none;font-size:0.85rem;padding:0 2px;transition:color 0.2s;}
+.chip-del:hover{color:var(--nova);}
+.chip-color{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.goal-progress{margin-top:6px;}
+.goal-progress input[type=range]{width:100%;accent-color:var(--plasma);cursor:none;}
+.goal-pct-label{font-family:'Space Mono',monospace;font-size:0.6rem;color:var(--plasma);margin-top:2px;}
+.panel-save-btn{width:100%;padding:14px;background:linear-gradient(135deg,var(--pulse),var(--plasma));border:none;border-radius:8px;color:#fff;font-family:'Orbitron',monospace;font-size:0.75rem;letter-spacing:3px;text-transform:uppercase;cursor:none;margin-top:8px;transition:box-shadow 0.2s,transform 0.2s;box-shadow:0 0 20px rgba(0,212,255,0.2);}
+.panel-save-btn:hover{box-shadow:0 0 40px rgba(0,212,255,0.4);transform:translateY(-1px);}
+.commander-name-row{display:flex;gap:10px;align-items:center;margin-bottom:18px;}
+.commander-name-row .panel-input{flex:1;}
+.panel-note{font-family:'Space Mono',monospace;font-size:0.6rem;color:var(--text-muted);letter-spacing:1px;margin-top:6px;}
+
+/* NOTIFICATION TOAST */
+.toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(80px);background:rgba(5,5,21,0.95);border:1px solid var(--ion);border-radius:8px;padding:12px 24px;font-family:'Space Mono',monospace;font-size:0.65rem;color:var(--ion);letter-spacing:2px;z-index:9000;transition:transform 0.4s cubic-bezier(0.34,1.56,0.64,1),opacity 0.3s;opacity:0;pointer-events:none;box-shadow:0 0 20px rgba(0,255,159,0.15);}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1;}
+
+/* FOOTER */
+footer{position:relative;z-index:1;padding:50px;text-align:center;border-top:1px solid var(--glass-border);}
+.footer-logo{font-family:'Orbitron',monospace;font-size:1.4rem;font-weight:900;background:linear-gradient(135deg,var(--pulse),var(--plasma));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:14px;}
+.footer-tagline{font-size:0.9rem;color:var(--text-muted);letter-spacing:2px;}
+.footer-bottom{margin-top:18px;font-family:'Space Mono',monospace;font-size:0.6rem;color:rgba(255,255,255,0.12);letter-spacing:2px;}
+
+/* PARTICLES */
+.particle{position:fixed;border-radius:50%;pointer-events:none;z-index:0;opacity:0.6;animation:particleDrift linear infinite;}
+@keyframes particleDrift{0%{transform:translateY(100vh) scale(0);}10%{opacity:0.6;}90%{opacity:0.6;}100%{transform:translateY(-100px) scale(1);opacity:0;}}
+.status-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ion);margin-right:8px;animation:blink 1.5s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.2;}}
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+<div class="scan-line"></div>
+<canvas id="galaxy-canvas"></canvas>
+<div class="toast" id="toast"></div>
+<div class="panel-overlay" id="panelOverlay" onclick="closePanel()"></div>
+
+<!-- COMMAND CENTER PANEL -->
+<div id="command-panel">
+  <div class="panel-header">
+    <div class="panel-title">⚙ COMMAND CENTER</div>
+    <button class="panel-close" onclick="closePanel()">✕</button>
+  </div>
+  <div class="panel-body">
+    <!-- Commander Name -->
+    <div class="panel-section">
+      <div class="panel-section-title"><span>👤</span> Commander Identity</div>
+      <div class="commander-name-row">
+        <input class="panel-input" id="commander-name" placeholder="Your name (e.g. Aryan)" maxlength="24">
+        <button class="panel-add-btn" onclick="saveCommanderName()">SET</button>
+      </div>
+      <div class="panel-note">Shown in the hero greeting above.</div>
+    </div>
+
+    <!-- SUBJECTS -->
+    <div class="panel-section">
+      <div class="panel-section-title"><span>🪐</span> Subjects / Planets</div>
+      <div class="panel-add-row">
+        <input class="panel-input" id="subject-input" placeholder="Add subject (e.g. Physics)" maxlength="20" onkeydown="if(event.key==='Enter')addSubject()">
+        <button class="panel-add-btn" onclick="addSubject()">ADD</button>
+      </div>
+      <div class="item-list" id="subject-list"></div>
+      <div class="panel-note">Subjects appear in your solar system & dashboard.</div>
+    </div>
+
+    <!-- GOALS -->
+    <div class="panel-section">
+      <div class="panel-section-title"><span>🎯</span> Goals</div>
+      <div class="panel-add-row">
+        <input class="panel-input" id="goal-input" placeholder="Add a goal (e.g. Score 90 in Math)" maxlength="40" onkeydown="if(event.key==='Enter')addGoal()">
+        <button class="panel-add-btn" onclick="addGoal()">ADD</button>
+      </div>
+      <div class="item-list" id="goal-list"></div>
+    </div>
+
+    <!-- DAILY TO-DOs -->
+    <div class="panel-section">
+      <div class="panel-section-title"><span>✅</span> Today's Missions (To-Dos)</div>
+      <div class="panel-add-row">
+        <input class="panel-input" id="todo-input" placeholder="Add a task for today..." maxlength="50" onkeydown="if(event.key==='Enter')addTodo()">
+        <button class="panel-add-btn" onclick="addTodo()">ADD</button>
+      </div>
+      <div class="item-list" id="todo-list"></div>
+    </div>
+
+    <!-- STUDY SESSIONS -->
+    <div class="panel-section">
+      <div class="panel-section-title"><span>⏱</span> Focus Timer Duration</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="focus-mode-tag active" id="t25" onclick="setTimerDuration(25,this)">25 min</button>
+        <button class="focus-mode-tag" id="t45" onclick="setTimerDuration(45,this)">45 min</button>
+        <button class="focus-mode-tag" id="t60" onclick="setTimerDuration(60,this)">60 min</button>
+        <button class="focus-mode-tag" id="t90" onclick="setTimerDuration(90,this)">90 min</button>
+      </div>
+    </div>
+
+    <button class="panel-save-btn" onclick="applyAllSettings()">⚡ APPLY & CLOSE</button>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo" onclick="scrollTo({top:0,behavior:'smooth'})">OrbitOS</div>
+  <div class="nav-links">
+    <button class="nav-btn" data-section="solar"    onclick="navTo('solar')">Universe</button>
+    <button class="nav-btn" data-section="features" onclick="navTo('features')">Modules</button>
+    <button class="nav-btn" data-section="dashboard" onclick="navTo('dashboard')">Dashboard</button>
+    <button class="nav-btn" data-section="focus"    onclick="navTo('focus')">Focus</button>
+    <button class="nav-setup-btn" onclick="openPanel()">⚙ Setup</button>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="holo-grid"></div>
+  <div class="hero-badge"><span class="status-dot"></span>System Online — v2.1.0</div>
+  <div class="hero-greeting" id="hero-greeting">Welcome, Commander</div>
+  <h1 class="hero-title">OrbitOS</h1>
+  <div class="hero-sub"><span id="typed-text"></span></div>
+  <p class="hero-desc">A futuristic productivity universe where your goals become galaxies, subjects become planets, and every session launches a mission.</p>
+  <div class="hero-cta">
+    <button class="btn-primary" onclick="navTo('solar')">Launch Universe</button>
+    <button class="btn-secondary" onclick="navTo('focus')">Enter Focus Mode</button>
+  </div>
+  <div class="hero-planet-wrap">
+    <div class="hero-planet">
+      <div class="planet-surface"></div>
+      <div class="planet-ring"></div>
+      <div class="planet-ring"></div>
+      <div class="planet-ring"></div>
+    </div>
+  </div>
+  <div class="hero-scroll-hint">SCROLL TO EXPLORE</div>
+</section>
+
+<!-- SOLAR SYSTEM -->
+<section id="solar">
+  <div class="solar-header reveal">
+    <div class="section-label">Interactive Universe</div>
+    <h2 class="section-title">Your <span>Solar System</span></h2>
+    <p class="section-desc">Each planet is a subject in your universe. Hover any planet to see your mastery and session stats.</p>
+  </div>
+  <div class="solar-system reveal" id="solarSystem">
+    <div class="sun"></div>
+  </div>
+</section>
+
+<!-- MODULES (renamed from AI FEATURES) -->
+<section id="features">
+  <div class="section-label reveal">Mission Modules</div>
+  <h2 class="section-title reveal">Study <span>Modules</span></h2>
+  <p class="section-desc reveal">Intelligent tools that power your journey through the knowledge cosmos.</p>
+  <div class="features-grid">
+    <div class="feature-card reveal">
+      <div class="feature-icon" style="background:rgba(0,212,255,0.1)">🧠</div>
+      <div class="feature-tag">ADAPTIVE</div>
+      <h3>Study Planner</h3>
+      <p>Intelligent scheduling that adapts to your energy, deadlines, and cognitive load for the perfect daily mission.</p>
+      <div class="feature-demo">
+        <div style="font-family:'Space Mono',monospace;font-size:0.58rem;color:var(--text-muted);margin-bottom:7px;">TODAY'S OPTIMAL FLOW</div>
+        <div class="demo-bar"><div class="demo-bar-fill" style="background:linear-gradient(90deg,var(--pulse),var(--plasma));animation-duration:3s;"></div></div>
+        <div class="demo-bar"><div class="demo-bar-fill" style="background:linear-gradient(90deg,var(--plasma),var(--nova));animation-duration:4s;animation-delay:0.5s;"></div></div>
+        <div class="demo-bar"><div class="demo-bar-fill" style="background:linear-gradient(90deg,var(--ion),var(--pulse));animation-duration:2.5s;animation-delay:1s;"></div></div>
+      </div>
+    </div>
+    <div class="feature-card reveal">
+      <div class="feature-icon" style="background:rgba(123,47,255,0.1)">📡</div>
+      <div class="feature-tag">LIVE SYNC</div>
+      <h3>Smart Notes</h3>
+      <p>Notes that link, summarize, and resurface automatically. Your knowledge graph expands like a galaxy.</p>
+      <div class="feature-demo">
+        <div id="smart-note-demo" style="font-family:'Space Mono',monospace;font-size:0.6rem;color:var(--ion);min-height:38px;"></div>
+      </div>
+    </div>
+    <div class="feature-card reveal">
+      <div class="feature-icon" style="background:rgba(0,255,159,0.1)">🎯</div>
+      <div class="feature-tag">FOCUS ENGINE</div>
+      <h3>Deep Focus Launcher</h3>
+      <p>Eliminate distractions and noise. Launch into a protected cognitive environment in one click.</p>
+      <div class="feature-demo">
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          <span style="font-family:'Space Mono',monospace;font-size:0.53rem;padding:3px 9px;border-radius:10px;background:rgba(0,255,159,0.1);border:1px solid rgba(0,255,159,0.2);color:var(--ion);">Flow State</span>
+          <span style="font-family:'Space Mono',monospace;font-size:0.53rem;padding:3px 9px;border-radius:10px;background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.2);color:var(--pulse);">Deep Work</span>
+          <span style="font-family:'Space Mono',monospace;font-size:0.53rem;padding:3px 9px;border-radius:10px;background:rgba(123,47,255,0.1);border:1px solid rgba(123,47,255,0.2);color:var(--plasma);">Hyperfocus</span>
+        </div>
+      </div>
+    </div>
+    <div class="feature-card reveal">
+      <div class="feature-icon" style="background:rgba(255,179,0,0.1)">🚀</div>
+      <div class="feature-tag">MISSIONS</div>
+      <h3>Mission Tracker</h3>
+      <p>Transform your to-dos into orbital missions. Earn XP on every completion and expand your galaxy.</p>
+      <div class="feature-demo" id="mission-tracker-demo">
+        <div style="font-family:'Space Mono',monospace;font-size:0.58rem;color:var(--text-muted);" id="mission-list-preview"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- DASHBOARD -->
+<section id="dashboard">
+  <div class="section-label reveal">Command Center</div>
+  <h2 class="section-title reveal">Mission <span>Dashboard</span></h2>
+  <p class="section-desc reveal">Real-time telemetry of your productivity universe.</p>
+  <div class="dashboard-grid">
+    <div class="dash-card reveal">
+      <h4>Total XP</h4>
+      <div class="xp-display" id="xp-counter">0</div>
+      <div class="xp-sub">Level 12 — Cosmic Explorer</div>
+      <div style="display:flex;justify-content:space-between;font-family:'Space Mono',monospace;font-size:0.56rem;color:var(--text-muted);margin-top:12px;margin-bottom:5px;"><span>8,420 XP</span><span>→ Level 13</span></div>
+      <div class="xp-bar"><div class="xp-bar-fill"></div></div>
+    </div>
+    <div class="dash-card reveal">
+      <h4>Active Streak</h4>
+      <div class="streak-num">🔥 23</div>
+      <div style="font-size:0.78rem;color:var(--text-muted);">days in orbit</div>
+      <div class="streak-days" id="streak-days"></div>
+    </div>
+    <div class="dash-card reveal">
+      <h4>Today's Missions</h4>
+      <div id="todo-dashboard" style="display:flex;flex-direction:column;gap:7px;"></div>
+      <div style="margin-top:12px;font-family:'Space Mono',monospace;font-size:0.6rem;color:var(--text-muted);" id="todo-progress-label"></div>
+    </div>
+    <div class="dash-card wide reveal">
+      <h4>Subject Mastery</h4>
+      <div class="subject-bars" id="subject-bars"></div>
+    </div>
+    <div class="dash-card reveal">
+      <h4>Orbiting Tasks</h4>
+      <div class="orbiting-tasks" id="orbit-tasks">
+        <div class="task-orbit-center">⚡</div>
+      </div>
+    </div>
+    <div class="dash-card reveal">
+      <h4>Goals Progress</h4>
+      <div id="goals-dashboard" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
+  </div>
+</section>
+
+<!-- FOCUS MODE -->
+<section id="focus">
+  <div class="section-label reveal" style="justify-content:center"><div style="width:40px;height:1px;background:var(--pulse)"></div> Focus Protocol</div>
+  <h2 class="section-title reveal">Launch <span>Focus Mode</span></h2>
+  <p class="section-desc reveal" style="margin:0 auto;text-align:center;">Block the noise. Enter deep focus. Every second counts.</p>
+  <div class="focus-ring-wrap reveal">
+    <div class="focus-ring"></div>
+    <div class="focus-ring"></div>
+    <div class="focus-ring"></div>
+    <div class="focus-timer-display" id="focus-timer">25:00<small>MISSION TIME</small></div>
+  </div>
+  <div class="focus-controls reveal">
+    <button class="focus-btn start" id="focus-start-btn">▶ LAUNCH</button>
+    <button class="focus-btn reset" id="focus-reset-btn">↺ RESET</button>
+  </div>
+  <div class="focus-ambient reveal">Ambient Mode: <span id="ambient-mode" style="color:var(--pulse)">COSMOS</span></div>
+  <div class="focus-mode-tags reveal">
+    <button class="focus-mode-tag active" onclick="setAmbient(this,'COSMOS')">🌌 COSMOS</button>
+    <button class="focus-mode-tag" onclick="setAmbient(this,'NEBULA')">🌠 NEBULA</button>
+    <button class="focus-mode-tag" onclick="setAmbient(this,'VOID')">⚫ VOID</button>
+    <button class="focus-mode-tag" onclick="setAmbient(this,'STORM')">⚡ STORM</button>
+  </div>
+</section>
+
+<footer>
+  <div class="footer-logo">OrbitOS</div>
+  <div class="footer-tagline">Your Study Universe — Every session, a mission. Every mission, a galaxy.</div>
+  <div class="footer-bottom">BUILT FOR EXPLORERS</div>
+</footer>
+
+<script>
+// ============================================================
+// STATE (persisted in localStorage)
+// ============================================================
+let state = {
+  commanderName: '',
+  subjects: [],   // [{name, sessions, mastery, color}]
+  goals: [],      // [{id, text, pct}]
+  todos: [],      // [{id, text, done}]
+  timerDuration: 25,
+  xp: 8420
+};
+
+const COLORS = ['#00d4ff','#7b2fff','#00ff9f','#ff3d8b','#ffb300','#ff6600','#a78bfa','#34d399'];
+
+function loadState() {
+  try {
+    const s = localStorage.getItem('orbitos_state');
+    if(s) state = {...state, ...JSON.parse(s)};
+  } catch(e) {}
+}
+function saveState() {
+  try { localStorage.setItem('orbitos_state', JSON.stringify(state)); } catch(e) {}
+}
+loadState();
+
+// ============================================================
+// CURSOR
+// ============================================================
+const cursor = document.getElementById('cursor');
+const cursorRing = document.getElementById('cursor-ring');
+let mx=0, my=0, rx=0, ry=0;
+document.addEventListener('mousemove', e => {
+  mx=e.clientX; my=e.clientY;
+  cursor.style.left=mx+'px'; cursor.style.top=my+'px';
+});
+(function animRing() {
+  rx+=(mx-rx)*0.12; ry+=(my-ry)*0.12;
+  cursorRing.style.left=rx+'px'; cursorRing.style.top=ry+'px';
+  requestAnimationFrame(animRing);
+})();
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest('button,a,input,select,[data-hover]');
+  if(el) { cursor.style.width='20px'; cursor.style.height='20px'; cursorRing.style.width='50px'; cursorRing.style.height='50px'; }
+  else { cursor.style.width='12px'; cursor.style.height='12px'; cursorRing.style.width='36px'; cursorRing.style.height='36px'; }
+});
+document.querySelectorAll('.feature-card').forEach(card => {
+  card.addEventListener('mousemove', e => {
+    const r=card.getBoundingClientRect();
+    card.style.setProperty('--mx',((e.clientX-r.left)/r.width*100)+'%');
+    card.style.setProperty('--my',((e.clientY-r.top)/r.height*100)+'%');
+  });
+});
+
+// ============================================================
+// NAVIGATION — purely internal, no link hrefs
+// ============================================================
+function navTo(sectionId) {
+  const el = document.getElementById(sectionId);
+  if(el) el.scrollIntoView({behavior:'smooth'});
+}
+
+// Active nav highlight
+const navBtns = document.querySelectorAll('.nav-btn[data-section]');
+const sectionIds = ['solar','features','dashboard','focus'];
+const navObserver = new IntersectionObserver(entries => {
+  entries.forEach(entry => {
+    if(entry.isIntersecting) {
+      navBtns.forEach(b => b.classList.remove('nav-active'));
+      const active = document.querySelector(`.nav-btn[data-section="${entry.target.id}"]`);
+      if(active) active.classList.add('nav-active');
+    }
+  });
+}, {threshold: 0.3});
+sectionIds.forEach(id => { const el=document.getElementById(id); if(el) navObserver.observe(el); });
+
+// ============================================================
+// THREE.JS GALAXY
+// ============================================================
+(function() {
+  const canvas = document.getElementById('galaxy-canvas');
+  const renderer = new THREE.WebGLRenderer({canvas, alpha:true, antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth, innerHeight);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 1000);
+  camera.position.z = 30;
+  const starsGeo = new THREE.BufferGeometry();
+  const starsCount = 4000;
+  const pos = new Float32Array(starsCount*3);
+  const col = new Float32Array(starsCount*3);
+  for(let i=0;i<starsCount;i++) {
+    pos[i*3]=(Math.random()-0.5)*300; pos[i*3+1]=(Math.random()-0.5)*300; pos[i*3+2]=(Math.random()-0.5)*300;
+    const c=Math.random(); col[i*3]=c>0.8?0.4:c>0.5?0.6:1; col[i*3+1]=c>0.8?0.6:c>0.5?0.8:1; col[i*3+2]=1;
+  }
+  starsGeo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  starsGeo.setAttribute('color', new THREE.BufferAttribute(col,3));
+  scene.add(new THREE.Points(starsGeo, new THREE.PointsMaterial({size:0.18,vertexColors:true,transparent:true,opacity:0.85})));
+  let mouseX=0, mouseY=0;
+  document.addEventListener('mousemove', e=>{mouseX=(e.clientX/innerWidth-0.5)*2; mouseY=(e.clientY/innerHeight-0.5)*2;});
+  window.addEventListener('resize', ()=>{camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight);});
+  let t=0;
+  (function animate() {
+    requestAnimationFrame(animate); t+=0.001;
+    camera.position.x+=(mouseX*3-camera.position.x)*0.02;
+    camera.position.y+=(-mouseY*2-camera.position.y)*0.02;
+    camera.lookAt(scene.position); scene.rotation.y=t*0.05;
+    renderer.render(scene,camera);
+  })();
+})();
+
+// ============================================================
+// TYPED.JS
+// ============================================================
+new Typed('#typed-text', {
+  strings:['Your Productivity Universe Awaits.','Every Goal. A Galaxy.','Every Session. A Mission.','Expand Your Knowledge Cosmos.'],
+  typeSpeed:45, backSpeed:25, backDelay:2000, loop:true
+});
+
+// ============================================================
+// SOLAR SYSTEM — driven by state.subjects
+// ============================================================
+let solarAnimFrames = [];
+function buildSolarSystem() {
+  solarAnimFrames.forEach(id => cancelAnimationFrame(id));
+  solarAnimFrames = [];
+  const ss = document.getElementById('solarSystem');
+  // Remove all except sun
+  [...ss.children].forEach(c => { if(!c.classList.contains('sun')) c.remove(); });
+  const w = ss.offsetWidth;
+  const defaultPlanets = [
+    {name:'Physics', emoji:'⚛️', color:'#00d4ff', sessions:42, mastery:78},
+    {name:'Math',    emoji:'∑',  color:'#7b2fff', sessions:67, mastery:85},
+    {name:'Coding',  emoji:'⟨/⟩',color:'#00ff9f', sessions:93, mastery:91},
+    {name:'Goals',   emoji:'🎯', color:'#ff3d8b', sessions:28, mastery:64},
+  ];
+  const planets = state.subjects.length > 0
+    ? state.subjects.map((s,i)=>({name:s.name, emoji:['⚛️','∑','⟨/⟩','🎯','📖','🧬','📐','🎨'][i%8], color:s.color||COLORS[i%COLORS.length], sessions:s.sessions||Math.floor(Math.random()*80+10), mastery:s.mastery||Math.floor(Math.random()*40+50)}))
+    : defaultPlanets;
+
+  const maxR = w * 0.44;
+  planets.forEach((p, i) => {
+    const orbR = w*(0.15 + i*(maxR/w/planets.length*1.2));
+    const ring = document.createElement('div');
+    ring.className='orbit-ring';
+    ring.style.cssText=`width:${orbR*2}px;height:${orbR*2}px;`;
+    ss.appendChild(ring);
+    const size = Math.max(34, 44 - i*2);
+    const dot = document.createElement('div');
+    dot.className='planet-dot';
+    dot.style.cssText=`width:${size}px;height:${size}px;background:radial-gradient(circle at 35% 35%,${p.color}aa,${p.color}22);box-shadow:0 0 18px ${p.color}66;border:1px solid ${p.color}44;font-size:${size*0.38}px;display:flex;align-items:center;justify-content:center;font-family:'Space Mono',monospace;color:${p.color};`;
+    dot.innerHTML=`${p.emoji}<div class="planet-info-card"><div class="p-name" style="color:${p.color}">${p.name}</div><div class="p-stat">📡 ${p.sessions} sessions</div><div class="p-stat">⚡ Mastery ${p.mastery}%</div><div class="p-bar"><div class="p-bar-fill" style="width:${p.mastery}%;background:${p.color};"></div></div></div>`;
+    ss.appendChild(dot);
+    const speed = 8 + i*5;
+    let angle=(i/planets.length)*Math.PI*2;
+    function animPlanet() {
+      angle+=0.001*(40/speed);
+      dot.style.position='absolute';
+      dot.style.left=(Math.cos(angle)*orbR+w/2)+'px';
+      dot.style.top=(Math.sin(angle)*orbR+w/2)+'px';
+      dot.style.transform='translate(-50%,-50%)';
+      solarAnimFrames.push(requestAnimationFrame(animPlanet));
+    }
+    animPlanet();
+  });
+}
+buildSolarSystem();
+
+// ============================================================
+// SMART NOTES DEMO
+// ============================================================
+const noteEl = document.getElementById('smart-note-demo');
+const notes=['→ Linked: Quantum Mechanics § 3.2','→ Concept: Wave-Particle Duality','→ Resurfacing in 3 days...','→ Related: Math · Fourier Series'];
+let ni=0, nc=0;
+function typeNote() {
+  if(nc<notes[ni].length){noteEl.textContent=notes[ni].slice(0,++nc);setTimeout(typeNote,50);}
+  else{setTimeout(()=>{ni=(ni+1)%notes.length;nc=0;noteEl.textContent='';typeNote();},1800);}
+}
+typeNote();
+
+// ============================================================
+// DASHBOARD
+// ============================================================
+let xpVal=0;
+function countXP(){
+  xpVal=Math.min(xpVal+Math.ceil(state.xp/80),state.xp);
+  document.getElementById('xp-counter').textContent=xpVal.toLocaleString();
+  if(xpVal<state.xp) requestAnimationFrame(countXP);
+}
+setTimeout(countXP,600);
+
+const streakWrap=document.getElementById('streak-days');
+for(let i=0;i<7;i++){const d=document.createElement('div');d.className='streak-day'+(i<6?' active':'');streakWrap.appendChild(d);}
+
+function renderSubjectBars() {
+  const sbWrap=document.getElementById('subject-bars');
+  sbWrap.innerHTML='';
+  const defaultSubs=[{name:'PHYSICS',pct:78,c:'#00d4ff'},{name:'MATH',pct:85,c:'#7b2fff'},{name:'CODING',pct:91,c:'#00ff9f'},{name:'HISTORY',pct:56,c:'#ffb300'},{name:'GOALS',pct:64,c:'#ff3d8b'}];
+  const subs = state.subjects.length>0
+    ? state.subjects.map((s,i)=>({name:s.name.toUpperCase().slice(0,8),pct:s.mastery||Math.floor(Math.random()*40+50),c:s.color||COLORS[i%COLORS.length]}))
+    : defaultSubs;
+  subs.forEach(s=>{
+    sbWrap.innerHTML+=`<div class="sub-row"><span class="sub-name">${s.name}</span><div class="sub-bar"><div class="sub-fill" style="width:0%;background:${s.c};transition:width 1.5s ease;" data-w="${s.pct}%"></div></div><span class="sub-pct" style="color:${s.c}">${s.pct}%</span></div>`;
+  });
+}
+renderSubjectBars();
+
+function renderTodoDashboard() {
+  const el=document.getElementById('todo-dashboard');
+  const label=document.getElementById('todo-progress-label');
+  if(!el) return;
+  el.innerHTML='';
+  if(!state.todos.length){el.innerHTML='<div style="font-family:\'Space Mono\',monospace;font-size:0.6rem;color:var(--text-muted);">No missions yet. Add in Setup ⚙</div>';label.textContent='';return;}
+  const done=state.todos.filter(t=>t.done).length;
+  state.todos.slice(0,5).forEach(t=>{
+    el.innerHTML+=`<div style="display:flex;align-items:center;gap:8px;font-family:'Space Mono',monospace;font-size:0.6rem;${t.done?'opacity:0.4;text-decoration:line-through;':''}">
+      <span style="color:${t.done?'var(--ion)':'var(--text-muted)'};">${t.done?'✓':'○'}</span>
+      <span style="color:var(--text-primary);">${t.text}</span>
+    </div>`;
+  });
+  label.textContent=`${done}/${state.todos.length} COMPLETED`;
+  label.style.color=done===state.todos.length&&state.todos.length>0?'var(--ion)':'var(--text-muted)';
+}
+renderTodoDashboard();
+
+function renderGoalsDashboard() {
+  const el=document.getElementById('goals-dashboard');
+  if(!el) return;
+  el.innerHTML='';
+  if(!state.goals.length){el.innerHTML='<div style="font-family:\'Space Mono\',monospace;font-size:0.6rem;color:var(--text-muted);">No goals yet. Add in Setup ⚙</div>';return;}
+  state.goals.slice(0,4).forEach((g,i)=>{
+    const c=COLORS[i%COLORS.length];
+    el.innerHTML+=`<div><div style="display:flex;justify-content:space-between;font-family:'Space Mono',monospace;font-size:0.6rem;margin-bottom:4px;"><span style="color:var(--text-muted);">${g.text.slice(0,28)}${g.text.length>28?'…':''}</span><span style="color:${c};">${g.pct}%</span></div><div style="height:3px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden;"><div style="height:100%;width:${g.pct}%;background:${c};border-radius:2px;transition:width 1.5s ease;" data-w="${g.pct}%"></div></div></div>`;
+  });
+}
+renderGoalsDashboard();
+
+// Mission tracker preview
+function renderMissionPreview() {
+  const el = document.getElementById('mission-list-preview');
+  if(!el) return;
+  if(!state.todos.length){
+    el.innerHTML='<div style="opacity:0.5">✓ Add missions in Setup ⚙</div>';return;
+  }
+  el.innerHTML = state.todos.slice(0,3).map((t,i)=>`<div style="display:flex;justify-content:space-between;margin-bottom:5px;"><span>${t.done?'✓':i===0?'→':'○'} ${t.text.slice(0,24)}</span>${t.done?`<span style="color:var(--ion)">+50 XP</span>`:`<span style="color:${i===0?'var(--solar)':'var(--text-muted)'}">${i===0?'ACTIVE':'QUEUED'}</span>`}</div>`).join('');
+}
+renderMissionPreview();
+
+// Orbiting tasks
+(function(){
+  const wrap=document.getElementById('orbit-tasks');
+  const defaultTasks=['Chapter 7','Problem Set','Algorithm Lab','Essay Draft','Mock Test'];
+  const colors=['var(--pulse)','var(--plasma)','var(--ion)','var(--solar)','var(--nova)'];
+  const tasks=state.todos.length?state.todos.slice(0,5).map(t=>t.text.slice(0,12)):defaultTasks;
+  const chips=[];
+  tasks.forEach((t,i)=>{
+    const chip=document.createElement('div');
+    chip.className='task-chip';
+    chip.textContent=t;
+    chip.style.borderColor=colors[i%colors.length];
+    wrap.appendChild(chip);
+    chips.push({el:chip,angle:(i/tasks.length)*Math.PI*2,r:62});
+  });
+  (function animTasks(){
+    const cx=wrap.offsetWidth/2,cy=wrap.offsetHeight/2;
+    chips.forEach(c=>{c.angle+=0.008;c.el.style.left=(Math.cos(c.angle)*c.r+cx)+'px';c.el.style.top=(Math.sin(c.angle)*c.r+cy)+'px';});
+    requestAnimationFrame(animTasks);
+  })();
+})();
+
+// ============================================================
+// FOCUS TIMER
+// ============================================================
+let focusRunning=false, focusSecs=state.timerDuration*60, focusInterval=null;
+const timerEl=document.getElementById('focus-timer');
+const startBtn=document.getElementById('focus-start-btn');
+const resetBtn=document.getElementById('focus-reset-btn');
+function updateTimer(){
+  const m=Math.floor(focusSecs/60),s=focusSecs%60;
+  timerEl.innerHTML=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}<small>MISSION TIME</small>`;
+}
+startBtn.addEventListener('click',()=>{
+  if(!focusRunning){
+    focusRunning=true;startBtn.textContent='⏸ PAUSE';
+    focusInterval=setInterval(()=>{
+      if(focusSecs>0){focusSecs--;updateTimer();}
+      else{clearInterval(focusInterval);focusRunning=false;startBtn.textContent='▶ LAUNCH';showToast('✓ MISSION COMPLETE! +200 XP');state.xp+=200;saveState();}
+    },1000);
+  } else {clearInterval(focusInterval);focusRunning=false;startBtn.textContent='▶ LAUNCH';}
+});
+resetBtn.addEventListener('click',()=>{clearInterval(focusInterval);focusRunning=false;focusSecs=state.timerDuration*60;updateTimer();startBtn.textContent='▶ LAUNCH';});
+function setAmbient(btn,mode){document.querySelectorAll('.focus-mode-tag').forEach(b=>b.classList.remove('active'));btn.classList.add('active');document.getElementById('ambient-mode').textContent=mode;}
+function setTimerDuration(mins,btn){
+  state.timerDuration=mins;saveState();
+  document.querySelectorAll('#command-panel .focus-mode-tag').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if(!focusRunning){focusSecs=mins*60;updateTimer();}
+  showToast('⏱ TIMER SET TO '+mins+' MIN');
+}
+
+// ============================================================
+// COMMAND PANEL
+// ============================================================
+function openPanel(){document.getElementById('command-panel').classList.add('open');document.getElementById('panelOverlay').classList.add('show');renderPanel();}
+function closePanel(){document.getElementById('command-panel').classList.remove('open');document.getElementById('panelOverlay').classList.remove('show');}
+
+function renderPanel(){
+  document.getElementById('commander-name').value=state.commanderName||'';
+  renderSubjectList();
+  renderGoalList();
+  renderTodoList();
+  // Set active timer btn
+  document.querySelectorAll('#command-panel .focus-mode-tag').forEach(b=>b.classList.remove('active'));
+  const tbtn=document.getElementById('t'+state.timerDuration);
+  if(tbtn)tbtn.classList.add('active');
+}
+
+// SUBJECTS
+function addSubject(){
+  const inp=document.getElementById('subject-input');
+  const name=inp.value.trim();
+  if(!name) return;
+  if(state.subjects.find(s=>s.name.toLowerCase()===name.toLowerCase())){showToast('⚠ Subject already exists');return;}
+  const idx=state.subjects.length;
+  state.subjects.push({name, color:COLORS[idx%COLORS.length], sessions:0, mastery:50});
+  inp.value='';
+  renderSubjectList();
+}
+function removeSubject(idx){state.subjects.splice(idx,1);renderSubjectList();}
+function renderSubjectList(){
+  const el=document.getElementById('subject-list');
+  el.innerHTML='';
+  if(!state.subjects.length){el.innerHTML='<div style="font-family:\'Space Mono\',monospace;font-size:0.6rem;color:var(--text-muted);padding:6px 0;">No subjects yet</div>';return;}
+  state.subjects.forEach((s,i)=>{
+    const div=document.createElement('div');
+    div.className='item-chip';
+    div.innerHTML=`<div class="chip-left"><div class="chip-color" style="background:${s.color}"></div><span class="chip-label">${s.name}</span></div><button class="chip-del" onclick="removeSubject(${i})">✕</button>`;
+    el.appendChild(div);
+  });
+}
+
+// GOALS
+function addGoal(){
+  const inp=document.getElementById('goal-input');
+  const text=inp.value.trim();
+  if(!text) return;
+  state.goals.push({id:Date.now(),text,pct:0});
+  inp.value='';
+  renderGoalList();
+}
+function removeGoal(id){state.goals=state.goals.filter(g=>g.id!==id);renderGoalList();}
+function updateGoalPct(id,val){const g=state.goals.find(g=>g.id===id);if(g){g.pct=parseInt(val);renderGoalList();}}
+function renderGoalList(){
+  const el=document.getElementById('goal-list');
+  el.innerHTML='';
+  if(!state.goals.length){el.innerHTML='<div style="font-family:\'Space Mono\',monospace;font-size:0.6rem;color:var(--text-muted);padding:6px 0;">No goals yet</div>';return;}
+  state.goals.forEach((g,i)=>{
+    const div=document.createElement('div');
+    div.className='item-chip';
+    div.style.flexDirection='column';div.style.alignItems='flex-start';div.style.gap='6px';
+    div.innerHTML=`<div style="display:flex;justify-content:space-between;width:100%;align-items:center;"><span class="chip-label">${g.text}</span><button class="chip-del" onclick="removeGoal(${g.id})">✕</button></div><div class="goal-progress" style="width:100%;"><input type="range" min="0" max="100" value="${g.pct}" oninput="updateGoalPct(${g.id},this.value);document.getElementById('gp${g.id}').textContent=this.value+'%'"><div class="goal-pct-label" id="gp${g.id}">${g.pct}%</div></div>`;
+    el.appendChild(div);
+  });
+}
+
+// TODOS
+function addTodo(){
+  const inp=document.getElementById('todo-input');
+  const text=inp.value.trim();
+  if(!text) return;
+  state.todos.push({id:Date.now(),text,done:false});
+  inp.value='';
+  renderTodoList();
+}
+function removeTodo(id){state.todos=state.todos.filter(t=>t.id!==id);renderTodoList();}
+function toggleTodo(id){
+  const t=state.todos.find(t=>t.id===id);
+  if(t){t.done=!t.done;if(t.done){state.xp+=50;showToast('✓ TASK DONE! +50 XP');}renderTodoList();}
+}
+function renderTodoList(){
+  const el=document.getElementById('todo-list');
+  el.innerHTML='';
+  if(!state.todos.length){el.innerHTML='<div style="font-family:\'Space Mono\',monospace;font-size:0.6rem;color:var(--text-muted);padding:6px 0;">No tasks yet</div>';return;}
+  state.todos.forEach(t=>{
+    const div=document.createElement('div');
+    div.className='item-chip'+(t.done?' done':'');
+    div.innerHTML=`<div class="chip-left"><div class="chip-check ${t.done?'checked':''}" onclick="toggleTodo(${t.id})">${t.done?'✓':''}</div><span class="chip-label">${t.text}</span></div><button class="chip-del" onclick="removeTodo(${t.id})">✕</button>`;
+    el.appendChild(div);
+  });
+}
+
+function saveCommanderName(){
+  const val=document.getElementById('commander-name').value.trim();
+  if(val){state.commanderName=val;document.getElementById('hero-greeting').textContent=`Welcome, Commander ${val}`;}
+}
+
+function applyAllSettings(){
+  saveCommanderName();
+  saveState();
+  buildSolarSystem();
+  renderSubjectBars();
+  renderTodoDashboard();
+  renderGoalsDashboard();
+  renderMissionPreview();
+  closePanel();
+  showToast('⚡ UNIVERSE UPDATED');
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+let toastTimeout;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimeout);
+  toastTimeout=setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// ============================================================
+// SCROLL REVEALS
+// ============================================================
+const revealEls=document.querySelectorAll('.reveal');
+const io=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      e.target.classList.add('visible');
+      e.target.querySelectorAll('.sub-fill,[data-w]').forEach(b=>{if(b.dataset.w)b.style.width=b.dataset.w;});
+    }
+  });
+},{threshold:0.12});
+revealEls.forEach(el=>io.observe(el));
+
+// ============================================================
+// PARTICLES
+// ============================================================
+function spawnParticle(){
+  const p=document.createElement('div');p.className='particle';
+  const size=Math.random()*3+1;
+  p.style.cssText=`width:${size}px;height:${size}px;left:${Math.random()*100}vw;animation-duration:${8+Math.random()*12}s;animation-delay:${Math.random()*4}s;background:${['var(--pulse)','var(--plasma)','var(--ion)'][Math.floor(Math.random()*3)]};`;
+  document.body.appendChild(p);
+  setTimeout(()=>p.remove(),22000);
+}
+setInterval(spawnParticle,600);
+
+// ============================================================
+// PARALLAX
+// ============================================================
+document.addEventListener('scroll',()=>{
+  const sy=scrollY;
+  const pw=document.querySelector('.hero-planet-wrap');
+  const ht=document.querySelector('.hero-title');
+  if(pw) pw.style.transform=`translateY(calc(-50% + ${sy*0.15}px))`;
+  if(ht) ht.style.transform=`translateY(${sy*0.08}px)`;
+});
+
+// ============================================================
+// GSAP INTRO
+// ============================================================
+if(typeof gsap!=='undefined'){
+  gsap.from('.hero-badge',{opacity:0,y:20,duration:0.8,delay:0.2});
+  gsap.from('.hero-greeting',{opacity:0,y:20,duration:0.8,delay:0.4});
+  gsap.from('.hero-title',{opacity:0,y:40,duration:1,delay:0.6});
+  gsap.from('.hero-desc',{opacity:0,y:20,duration:0.8,delay:1});
+  gsap.from('.hero-cta',{opacity:0,y:20,duration:0.8,delay:1.2});
+  gsap.from('.hero-planet-wrap',{opacity:0,scale:0.8,duration:1.5,delay:0.8,ease:'power2.out'});
+}
+
+// Apply saved commander name on load
+if(state.commanderName) document.getElementById('hero-greeting').textContent=`Welcome, Commander ${state.commanderName}`;
+</script>
+</body>
+</html>
